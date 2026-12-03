@@ -1,0 +1,139 @@
+# Diagramas UML - UNIAJC Logistics Core
+
+## 1. Diagrama de Clases (Integración de Patrones)
+
+```mermaid
+classDiagram
+    class Pedido {
+        -String id
+        -double montoBase
+        -double costoEnvio
+        -double descuento
+        -String direccion
+        -boolean validado
+        -EstadoPedido estadoActual
+        -EstrategiaEnvio estrategiaEnvio
+        -List~ObservadorPedido~ observadores
+        +pagar()
+        +preparar()
+        +enviar()
+        +entregar()
+        +cancelar()
+        +calcularTotal() double
+    }
+
+    class ValidadorPedido {
+        <<abstract>>
+        #ValidadorPedido siguiente
+        +enlazarCon(ValidadorPedido) ValidadorPedido
+        +validar(Pedido)* boolean
+    }
+    class ValidadorStock { +validar(Pedido) boolean }
+    class ValidadorFraude { +validar(Pedido) boolean }
+    class ValidadorCobertura { +validar(Pedido) boolean }
+
+    ValidadorPedido --> ValidadorPedido : siguiente
+    ValidadorPedido <|-- ValidadorStock
+    ValidadorPedido <|-- ValidadorFraude
+    ValidadorPedido <|-- ValidadorCobertura
+    ValidadorPedido ..> Pedido : valida
+
+    class EstadoPedido {
+        <<interface>>
+        +getNombreEstado() String
+        +pagar(Pedido)
+        +preparar(Pedido)
+        +enviar(Pedido)
+        +entregar(Pedido)
+        +cancelar(Pedido)
+    }
+    class EstadoPendiente
+    class EstadoPagado
+    class EstadoEnPreparacion
+    class EstadoEnviado
+    class EstadoEntregado
+    class EstadoCancelado
+
+    Pedido o-- EstadoPedido : estadoActual
+    EstadoPedido <|.. EstadoPendiente
+    EstadoPedido <|.. EstadoPagado
+    EstadoPedido <|.. EstadoEnPreparacion
+    EstadoPedido <|.. EstadoEnviado
+    EstadoPedido <|.. EstadoEntregado
+    EstadoPedido <|.. EstadoCancelado
+
+    class EstrategiaEnvio {
+        <<interface>>
+        +calcularCosto(Pedido) double
+    }
+    class EnvioEstandar
+    class EnvioExpress
+    class EnvioInternacional
+
+    Pedido o-- EstrategiaEnvio : estrategiaEnvio
+    EstrategiaEnvio <|.. EnvioEstandar
+    EstrategiaEnvio <|.. EnvioExpress
+    EstrategiaEnvio <|.. EnvioInternacional
+
+    class ObservadorPedido {
+        <<interface>>
+        +actualizar(Pedido, String)
+    }
+    class NotificadorCliente
+    class ModuloBodega
+    class RegistroAuditoria
+
+    Pedido o-- ObservadorPedido : notifica
+    ObservadorPedido <|.. NotificadorCliente
+    ObservadorPedido <|.. ModuloBodega
+    ObservadorPedido <|.. RegistroAuditoria
+
+    class ComandoPedido {
+        <<interface>>
+        +ejecutar()
+        +deshacer()
+    }
+    class GestorComandos {
+        -Stack~ComandoPedido~ historial
+        +ejecutarComando(ComandoPedido)
+        +deshacerUltimo()
+    }
+    class ComandoAplicarDescuento
+    class ComandoCambiarDireccion
+
+    GestorComandos o-- ComandoPedido
+    ComandoPedido <|.. ComandoAplicarDescuento
+    ComandoPedido <|.. ComandoCambiarDireccion
+    ComandoAplicarDescuento --> Pedido
+    ComandoCambiarDireccion --> Pedido
+```
+
+---
+
+## 2. Diagrama de Secuencia (Flujo Completo del Pedido)
+
+```mermaid
+sequenceDiagram
+    actor Cliente
+    participant Main
+    participant Cadena as ValidadorPedido
+    participant Pedido
+    participant Env as EstrategiaEnvio
+    participant Est as EstadoPedido
+    participant Obs as ObservadorPedido
+
+    Cliente->>Main: Crear Pedido (PED-001)
+    Main->>Cadena: validar(pedido)
+    Cadena->>Cadena: Stock -> Fraude -> Cobertura
+    Cadena-->>Main: true (Pedido Validado)
+
+    Main->>Pedido: setEstrategiaEnvio(EnvioExpress)
+    Pedido->>Env: calcularCosto(pedido)
+    Env-->>Pedido: 25000.0
+
+    Main->>Pedido: pagar()
+    Pedido->>Est: pagar(this)
+    Est->>Pedido: setEstado(EstadoPagado)
+    Pedido->>Obs: actualizar(pedido, "Pagado")
+    Note over Obs: Notifica a Cliente, Bodega y Auditoría
+```
